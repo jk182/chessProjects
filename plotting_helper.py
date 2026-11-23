@@ -16,12 +16,15 @@ def getAllColors() -> dict:
     colors['red'] = '#fa5a5a'
     # colors['green'] = '#5afa8d'
     colors['green'] = '#5CEA5C'
+    colors['lightteal'] = '#C1FFD7'
     colors['teal'] = '#7ed3b2'
+    colors['darkteal'] = '#79B4B7'
     colors['pink'] = '#ff87ca'
     colors['purple'] = '#beadfa'
     colors['lightred'] = '#FD8A8A'
-    colors['violet'] = '#85586F'
+    colors['violet'] = '#744577'
     colors['yellow'] = '#f7cf77'
+    colors['lightyellow'] ='#FCFFA6'
     colors['grey'] = '#758A93'
     colors['darkgreen'] = '#5D866C'
     colors['darkblue'] = '#434E78'
@@ -31,6 +34,9 @@ def getAllColors() -> dict:
     colors['darkred'] = '#ad351e'
     colors['rosa'] = '#F0A8D0'
     colors['black'] = '#111111'
+    colors['darkpurple'] = '#8e70f9'
+    colors['lightbrown'] = '#9E7676'
+    colors['darkbrown'] = '#594545'
 
     colors['much better'] = '#4ba35a'
     colors['slightly better'] = '#9cf196'
@@ -74,7 +80,7 @@ def getDefaultColors() -> list:
     return getColors(['blue', 'orange', 'green', 'purple', 'violet', 'rosa', 'red', 'grey', 'yellow', 'darkblue'])
 
 
-def plotPlayerBarChart(data: list, xTickLabels: list, ylabel: str, title: str, legend: list, colors: list = None, xlabel: str = None, legendUnderPlot: bool = False, yTicks: list = None, filename: str = None, **legendKwargs):
+def plotPlayerBarChart(data: list, xTickLabels: list, ylabel: str, title: str, legend: list, colors: list = None, xlabel: str = None, legendUnderPlot: bool = False, yTicks: list = None, yMin: float = None, yMaxFactor: float = 1.05, filename: str = None, **legendKwargs):
     """
     A general function to create bar charts, where each player (or group of players) gets multiple bars.
     data: list
@@ -103,7 +109,7 @@ def plotPlayerBarChart(data: list, xTickLabels: list, ylabel: str, title: str, l
     ax.set_facecolor(getColor('background'))
     plt.xticks(ticks=range(1, len(data)+1), labels=xTickLabels)
 
-    plt.axhline(1, color='black', linewidth=0.5, zorder=-1)
+    # plt.axhline(1, color='black', linewidth=0.5, zorder=-1)
 
     if xlabel:
         ax.set_xlabel(xlabel)
@@ -114,7 +120,8 @@ def plotPlayerBarChart(data: list, xTickLabels: list, ylabel: str, title: str, l
     barWidth = totalWidth/nBars
     offset = barWidth * (1/2 - nBars/2)
 
-    yMin = 0
+    if yMin is None:
+        yMin = 0
     yMax = 0
 
     for j in range(nBars):
@@ -135,7 +142,7 @@ def plotPlayerBarChart(data: list, xTickLabels: list, ylabel: str, title: str, l
         ax.set_yticks(yTicks)
 
     ax.set_xlim(1-totalWidth*3/4, len(data)+totalWidth*3/4)
-    ax.set_ylim(yMin*1.05, yMax * 1.07)
+    ax.set_ylim(yMin, yMax * yMaxFactor)
     plt.title(title)
     plt.axhline(0, color='black', linewidth=0.5)
 
@@ -185,7 +192,7 @@ def plotLineChartSingleX(data: list, xLabel: str, yLabel: str, title: str, legen
 
     xMin = 1
     xMax = 0
-    yMin = 100
+    yMin = 100000
     yMax = -100
 
     if multipleY:
@@ -201,8 +208,9 @@ def plotLineChartSingleX(data: list, xLabel: str, yLabel: str, title: str, legen
 
     ax.set_xlim(xMin, xMax)
     # ax.set_ylim(yMin-0.5, yMax+0.5)
-    # ax.set_ylim(yMin*0.95, yMax*1.05)
-    ax.set_ylim(0, yMax*1.05)
+    ax.set_ylim(yMin*0.95, yMax*1.05)
+    ax.set_ylim(2300, 2810)
+    # ax.set_ylim(0, yMax*1.05)
     if xTicks is not None:
         ax.set_xlim(1, len(xTicks))
         # ax.set_xticks([j+1 for j in range(len(data[-1]))])
@@ -211,6 +219,7 @@ def plotLineChartSingleX(data: list, xLabel: str, yLabel: str, title: str, legen
         # ax.xaxis.set_minor_locator(ticker.LinearLocator(21))
         # ax.set_xticklabels([f'+{t/100}' for t in xTicks if t%100 == 0])
     plt.title(title)
+    ax.grid()
     if hlineHeight is not None:
         plt.axhline(hlineHeight, color='black', linewidth=0.5)
 
@@ -408,7 +417,7 @@ def plotDistribution(xValues: list, yValues: list, barWidth: float, xLabel: str,
         plt.show()
 
 
-def plotMultipleDistributions(xValues: list, yValues: list, barWidth: float, xLabel: str, yLabel: str, title: str, legend: list = None, multipleBars: bool = False, colors: list = None, outline: bool = True, xMin: float = None, xMax: float = None, referenceFunction = None, logScale: bool = False, filename: str = None):
+def plotMultipleDistributions(xValues: list, yValues: list, barWidth: float, xLabel: str, yLabel: str, title: str, legend: list = None, multipleBars: bool = False, colors: list = None, outline: bool = True, xMin: float = None, xMax: float = None, referenceFunction = None, logScale: bool = False, filename: str = None, **kwargs):
     """
     This is used to plot multiple distibutins in one graph
     xValues: list
@@ -459,7 +468,7 @@ def plotMultipleDistributions(xValues: list, yValues: list, barWidth: float, xLa
         ax.set_yscale('log')
 
     if legend:
-        ax.legend()
+        ax.legend(*kwargs)
         
     plt.title(title)
     fig.subplots_adjust(bottom=0.1, top=0.95, left=0.1, right=0.95)
@@ -572,9 +581,12 @@ def plotStackedBarChart(plotData: list, xLabel: str, yLabel: str, title: str, le
         plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
         ax.tick_params('x', length=4, labelsize=9, pad=0)
         bottom = 0.2
+    elif xTickLabels:
+        bottom = 0.15
+        legendY = -0.09
     else:
         bottom = 0.1
-        ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.04), ncol=5)
+        legendY = -0.04
 
     ax.yaxis.set_major_formatter(ticker.PercentFormatter())
     plt.title(title)
@@ -587,7 +599,7 @@ def plotStackedBarChart(plotData: list, xLabel: str, yLabel: str, title: str, le
         ax.legend(loc='upper center', bbox_to_anchor=(1.06, 0.64), ncol=1)
         fig.subplots_adjust(bottom=bottom, top=0.95, left=0.09, right=0.9)
     elif legend:
-        ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.05), ncol=5)
+        ax.legend(loc='upper center', bbox_to_anchor=(0.5, legendY), ncol=7)
         fig.subplots_adjust(bottom=bottom, top=0.95, left=0.09, right=0.95)
     else:
         fig.subplots_adjust(bottom=bottom, top=0.95, left=0.09, right=0.95)
