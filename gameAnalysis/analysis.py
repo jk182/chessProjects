@@ -17,7 +17,7 @@ import argparse
 from tqdm import tqdm
 import time
 
-def analyseGames(pgnPath: str, outfile: str, sf: engine, lc0: engine, timeLimit: int, nodeLimit: int) -> None:
+def analyseGames(pgnPath: str, outfile: str, sf: engine, lc0: engine, timeLimit: int, nodeLimit: int, useCache: bool = True) -> None:
     """
     This function analyses a PGN and generates a new PGN with the analysis in the comments.
     It replaces the makeComments function
@@ -33,6 +33,8 @@ def analyseGames(pgnPath: str, outfile: str, sf: engine, lc0: engine, timeLimit:
         Time limit for the Stockfish analysis
     nodeLimit: int
         Node limit for the LC0 analysis
+    useCache: bool
+        If this is set, the evaluation cache will be used
     """
     gameNr = 1
     totalGames = 0
@@ -56,6 +58,8 @@ def analyseGames(pgnPath: str, outfile: str, sf: engine, lc0: engine, timeLimit:
             newGame.headers = game.headers
             node = newGame
 
+            tempCache = dict()
+
             for j in tqdm(range(len(list(game.mainline_moves()))), leave=False, desc=f'{whitePlayer}-{blackPlayer}, {date}'):
                 move = list(game.mainline_moves())[j]
                 node = node.add_variation(move)
@@ -64,7 +68,7 @@ def analyseGames(pgnPath: str, outfile: str, sf: engine, lc0: engine, timeLimit:
 
                 pos = board.fen()
                 posDB = functions.modifyFEN(pos)
-                if evalDB.contains(posDB):
+                if evalDB.contains(posDB) and useCache:
                     evalDict = evalDB.getEval(posDB)
                     wdl = evalDict['wdl']
                     cp = evalDict['cp']
@@ -78,6 +82,9 @@ def analyseGames(pgnPath: str, outfile: str, sf: engine, lc0: engine, timeLimit:
                         wdl = list(chess.engine.PovWdl.white(info['wdl']))
                         evalDB.update(position=posDB, nodes=nodeLimit, w=wdl[0], d=wdl[1], l=wdl[2])
                     node.comment = f'{str(wdl)};{cp}'
+                elif not useCache and posDB in tempCache:
+                    wdl, cp = tempCache[posDB]
+                    node.comment = f'{str(wdl)};{cp}'
                 else:
                     iSF = analysisCP(board, sf, timeLimit)
                     if iSF:
@@ -87,12 +94,18 @@ def analyseGames(pgnPath: str, outfile: str, sf: engine, lc0: engine, timeLimit:
                             node.comment = ana
                             cp = int(ana.split(';')[1])
                             wdl = [ int(w) for w in ana.split(';')[0].replace('[', '').replace(']', '').strip().split(',') ]
-                            evalDB.insert(posDB, nodes=nodeLimit, cp=cp, w=wdl[0], d=wdl[1], l=wdl[2], depth=iSF['depth'])
+                            if useCache:
+                                evalDB.insert(posDB, nodes=nodeLimit, cp=cp, w=wdl[0], d=wdl[1], l=wdl[2], depth=iSF['depth'])
+                            else:
+                                tempCache[posDB] = (wdl, cp)
                         else:
                             ana = formatInfo(infoSF = iSF)
                             node.comment = ana
                             cp = int(ana)
-                            evalDB.insert(posDB, nodes=nodeLimit, cp=cp, w=0, d=0, l=0, depth=iSF['depth'])
+                            if useCache:
+                                evalDB.insert(posDB, nodes=nodeLimit, cp=cp, w=0, d=0, l=0, depth=iSF['depth'])
+                            else:
+                                tempCache[posDB] = ([0, 0, 0], cp)
             print(newGame, file=open(outfile, 'a+'), end='\n\n')
 
 
@@ -673,10 +686,11 @@ def commandLine():
     parser.add_argument('-o', '--out-file', help="Path to the output PGN file")
     parser.add_argument('-t', '--time', default=4, help="Analysis time of Stockfish in seconds")
     parser.add_argument('-n', '--nodes', default=10000, help="Number of nodes LC0 analyses")
+    parser.add_argument('--disable-cache', action='store_true', help="Disable the cache")
 
     args = parser.parse_args()
-
-    analyseGames(args.input_filename, args.out_file, sf, leela, int(args.time), int(args.nodes))
+    print(args.disable_cache)
+    analyseGames(args.input_filename, args.out_file, sf, leela, int(args.time), int(args.nodes), not args.disable_cache)
 
     sf.quit()
     leela.quit()

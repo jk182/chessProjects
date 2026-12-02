@@ -209,7 +209,6 @@ def plotLineChartSingleX(data: list, xLabel: str, yLabel: str, title: str, legen
     ax.set_xlim(xMin, xMax)
     # ax.set_ylim(yMin-0.5, yMax+0.5)
     ax.set_ylim(yMin*0.95, yMax*1.05)
-    ax.set_ylim(2300, 2810)
     # ax.set_ylim(0, yMax*1.05)
     if xTicks is not None:
         ax.set_xlim(1, len(xTicks))

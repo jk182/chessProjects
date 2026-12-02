@@ -5,9 +5,10 @@ import os, sys
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import functions
+import plotting_helper
 
 
-def sharpChangeByColor(pgnPaths: list(), onlyArm: bool = True) -> dict:
+def sharpChangeByColor(pgnPaths: list(), sharpFunction = functions.sharpnessLC0, onlyArm: bool = False) -> dict:
     """
     This function calculates the sharpness change per move for each color in a list of PGN files.
     pgnPaths: list
@@ -17,7 +18,8 @@ def sharpChangeByColor(pgnPaths: list(), onlyArm: bool = True) -> dict:
     return -> dict
         A dictionary indexed by color and containing a list of tuples containing the sharpness change and the move number
     """
-    startSharp = 0.468*0.5
+    startWDL = [220, 614, 166]
+    startSharp = sharpFunction(startWDL)
 
     sharp = {'white': list(), 'black': list()}
     for pgnPath in pgnPaths:
@@ -34,7 +36,7 @@ def sharpChangeByColor(pgnPaths: list(), onlyArm: bool = True) -> dict:
                 while not node.is_end():
                     node = node.variations[0]
                     if c := functions.readComment(node, True, True):
-                        csharp = functions.sharpnessLC0(c[0]) * ((1000-max(c[0]))/1000)
+                        csharp = sharpFunction(c[0]) # * ((1000-max(c[0]))/1000)
                     
                     diff = max(-3, min(3, float(csharp-lastSharp)))
                     lastSharp = csharp
@@ -45,6 +47,23 @@ def sharpChangeByColor(pgnPaths: list(), onlyArm: bool = True) -> dict:
                         sharp['black'].append((diff, move))
                         move += 1       # Counting here to have full moves
     return sharp
+
+
+def plotAbsoluteGameSharpness(pgnPath: str, sharpFunctions: list, legend: list):
+    startWDL = [220, 614, 166]
+
+    sharpnesses = [list() for _ in sharpFunctions]
+    with open(pgnPath, 'r') as pgn:
+        while (game := chess.pgn.read_game(pgn)):
+            node = game
+
+            while not node.is_end():
+                node = node.variations[0]
+                if c := functions.readComment(node, True, True):
+                    for i, sharpFunction in enumerate(sharpFunctions):
+                        sharpnesses[i].append(sharpFunction(c[0]))
+
+    plotting_helper.plotLineChartSingleX(sharpnesses, 'Move', 'Sharpness', 'Sharpness after every move', legend)
 
 
 def sharpChangeForPlayer(pgnPaths: list(), player: str) -> list:
@@ -115,13 +134,13 @@ def getAvgSharpChange(sharpChange: dict, maxMove: int = None) -> tuple:
     return (sum(w)/len(w), sum(b)/len(b))
 
 
-def plotGameSharpness(pgnPath: str, filename: str = None):
+def plotGameSharpness(pgnPath: str, sharpFunction=functions.sharpnessLC0, filename: str = None):
     """
     This function plots the sharpness change of a single game, move by move
     pgnPath: str
         Path to a PGN file that contains only 1 game
     """
-    sharpChange = sharpChangeByColor([pgnPath], False)
+    sharpChange = sharpChangeByColor([pgnPath], sharpFunction, False)
     white = sharpChange['white']
     black = sharpChange['black']
 
@@ -203,15 +222,20 @@ def comparePlayerSharpness(sharpChanges: list, players: list, filename: str = No
 
 if __name__ == '__main__':
     pgns = ['../out/games/tal-bot-sac.pgn']
-    sharpChange = sharpChangeByColor(pgns)
+    # sharpChange = sharpChangeByColor(pgns)
     # print(sharpChange)
     # plotGameSharpness('../out/games/byrne-fisher.pgn')
-    plotGameSharpness('../out/games/kasparov-topalov.pgn', '../out/kasparov-topalov_sharp.png')
-    plotGameSharpness('../out/games/tal-bot-sac.pgn', '../out/tal-botvinnik_sharp.png')
+    # plotGameSharpness('../out/games/kasparov-topalov.pgn')# , '../out/kasparov-topalov_sharp.png')
+    # plotGameSharpness('../out/games/kasparov-topalov.pgn', functions.lc0Rescale)
+    plotGameSharpness('../out/games/Sindarov-Gukesh-G1_analysed.pgn', functions.lc0Rescale)
+    # plotAbsoluteGameSharpness('../out/games/kasparov-topalov.pgn', [functions.sharpnessLC0, functions.lc0Rescale], ['Sharpness', 'WDL Sensitivity'])
+    for k, v in sharpChangeByColor(['../out/games/Sindarov-Gukesh-G1_analysed.pgn'], functions.lc0Rescale).items():
+        print(k, sum([x[0] for x in v])/len(v))
+    # plotGameSharpness('../out/games/tal-bot-sac.pgn', '../out/tal-botvinnik_sharp.png')
     tal = ['../out/games/tal1959-1962-out.pgn']
     bot = ['../out/games/botvinnik1959-1962-out.pgn']
-    scTal = sharpChangeForPlayer(tal, 'Tal, M')
-    scBot = sharpChangeForPlayer(bot, 'Botvinnik')
+    # scTal = sharpChangeForPlayer(tal, 'Tal, M')
+    # scBot = sharpChangeForPlayer(bot, 'Botvinnik')
     # plotPlayerSharpness(scTal)
     # plotPlayerSharpness(scBot)
-    comparePlayerSharpness([scTal, scBot], ['Tal', 'Botvinnik'], '../out/tal-bot-players_sharp.png')
+    # comparePlayerSharpness([scTal, scBot], ['Tal', 'Botvinnik'])# , '../out/tal-bot-players_sharp.png')

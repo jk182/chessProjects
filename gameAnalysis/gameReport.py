@@ -21,7 +21,7 @@ def genFigure(figsize: tuple = (10,6), title: str = "", xLabel: str = "", yLabel
     ax.set_xlabel(xLabel)
     ax.set_ylabel(yLabel)
     plt.title(title)
-    plt.subplots_adjust(bottom=0.1, top=0.95, left=0.1, right=0.95)
+    plt.subplots_adjust(bottom=0.1, top=0.95, left=0.07, right=0.95)
 
     return (fig, ax)
 
@@ -77,7 +77,7 @@ def plotWDL(scores: list, title: str = 'WDL Plot', players: tuple = ('White', 'B
     d = [ wdl[1]/1000 for wdl in wdls ]
     l = [ wdl[2]/1000 for wdl in wdls ]
 
-    fig, ax = genFigure(title=title, xLabel="Move Number", yLabel="Win Probability")
+    fig, ax = genFigure(title=title, xLabel="Move number", yLabel="Outcome probability")
     plt.xlim(0, len(wdls)-1)
     ax.set_xticks([i for i in range(0, len(wdls), 20)])
     ax.set_xticklabels([i//2 for i in range(0, len(wdls), 20)])
@@ -85,7 +85,7 @@ def plotWDL(scores: list, title: str = 'WDL Plot', players: tuple = ('White', 'B
     labels = [f"{players[0]} win probability", "Draw probability", f"{players[1]} win probability"]
     ax.stackplot(range(len(wdls)), np.vstack([w, d, l]), colors=colors, edgecolor='grey', labels=labels)
 
-    plt.subplots_adjust(bottom=0.07, top=0.95, left=0.1, right=0.95)
+    plt.subplots_adjust(bottom=0.07, top=0.95, left=0.07, right=0.95)
     box = ax.get_position()
     ax.set_position([box.x0, box.y0 + box.height * 0.1, box.width, box.height * 0.9])
 
@@ -105,13 +105,16 @@ def sharpChangeByColor(scores: list) -> dict:
     return -> dict
         A dictionary indexed by color and containing a list of tuples containing the sharpness change and the move number
     """
-    startSharp = 0.468*0.5
+    startWDL = [220, 614, 166]
+    startSharp = functions.lc0Rescale(startWDL)
     lastSharp = startSharp
 
     sharp = {'white': list(), 'black': list()}
     for ply, (wdl, cp) in enumerate(scores):
-        curSharp = functions.sharpnessLC0(wdl) * ((1000-max(wdl))/1000) # Rescaled sharpness to prevent high values for winning positions
-        diff = max(-3, min(3, float(curSharp-lastSharp))) # max, min to prevent huge swings
+        # curSharp = functions.sharpnessLC0(wdl) * ((1000-max(wdl))/1000) # Rescaled sharpness to prevent high values for winning positions
+        # diff = max(-3, min(3, float(curSharp-lastSharp))) # max, min to prevent huge swings
+        curSharp = functions.lc0Rescale(wdl)
+        diff = curSharp-lastSharp
         lastSharp = curSharp
         
         if ply % 2 == 0:
@@ -128,7 +131,8 @@ def getSharpness(scores: list) -> list:
     """
     sharp = list()
     for (wdl, cp) in scores:
-        sharp.append(functions.sharpnessLC0(wdl) * ((1000-max(wdl))/1000))
+        # sharp.append(functions.sharpnessLC0(wdl) * ((1000-max(wdl))/1000))
+        sharp.append(functions.lc0Rescale(wdl))
     return sharp
 
 
@@ -141,10 +145,10 @@ def plotSharpnessChange(scores: list, title: str = 'Sharpness Change', players: 
     white = sharpChange['white']
     black = sharpChange['black']
 
-    fig, ax = genFigure(title=title, xLabel='Move Number', yLabel='Sharpness Change')
-    ax.plot(range(1, len(white)+1), white, color='#f8a978', label=f"{players[0]}'s sharpness change")
-    ax.plot([i+0.5 for i in range(1, len(black)+1)], black, color='#111111', label=f"{players[1]}'s sharpness change")
-    ax.plot([(i/2)+1 for i in range(len(sharpness))], sharpness, color='#fa5a5a', label='Sharpness of the position')
+    fig, ax = genFigure(title=title, xLabel='Move number', yLabel='Sharpness')
+    ax.plot(range(1, len(white)+1), white, color='#f8a978', label=f"{players[0]}'s sharpness change", linewidth=2)
+    ax.plot([i+0.5 for i in range(1, len(black)+1)], black, color='#111111', label=f"{players[1]}'s sharpness change", linewidth=2)
+    ax.plot([(i/2)+1 for i in range(len(sharpness))], sharpness, color='#fa5a5a', label='Sharpness of the position', linewidth=2)
     plt.axhline(0, color='black', linewidth=0.5)
     ax.set_xlim(1, len(white)+0.5)
     ax.legend()
@@ -260,8 +264,8 @@ def plotTimes(clock: dict(), title: str = 'Clock Times', startTime: int = 7200, 
     white = clock['white']
     black = clock['black']
 
-    ax.plot(range(1, len(white)+1), white, color='#f8a978', label=f"{players[0]}'s time left")
-    ax.plot(range(1, len(black)+1), black, color='#111111', label=f"{players[1]}'s time left")
+    ax.plot(range(1, len(white)+1), white, color='#f8a978', label=f"{players[0]}'s time left", linewidth=2)
+    ax.plot(range(1, len(black)+1), black, color='#111111', label=f"{players[1]}'s time left", linewidth=2)
 
     ax.set_xlim(1, len(white))
     ax.set_ylim(0, startTime*1.05)
@@ -292,8 +296,8 @@ def plotTimeRemainingPerMove(clock: dict(), increment: int = 0, timeControlMove:
     white.insert(0, startTime/timeControlMove+increment)
     black.insert(0, startTime/timeControlMove+increment)
 
-    ax.plot(range(1, min(timeControlMove+1, len(white)+1)), white, color='#f8a978', label=f"{players[0]}'s avg move time left")
-    ax.plot(range(1, min(timeControlMove+1, len(black)+1)), black, color='#111111', label=f"{players[1]}'s avg move time left")
+    ax.plot(range(1, min(timeControlMove+1, len(white)+1)), white, color='#f8a978', label=f"{players[0]}'s avg move time left", linewidth=2)
+    ax.plot(range(1, min(timeControlMove+1, len(black)+1)), black, color='#111111', label=f"{players[1]}'s avg move time left", linewidth=2)
     ax.set_xlim(1, min(timeControlMove, len(white)))
 
     maximum = max(max(white), max(black))
@@ -308,7 +312,7 @@ def plotTimeRemainingPerMove(clock: dict(), increment: int = 0, timeControlMove:
     plt.close()
 
 
-def generateGameReport(analysedGames: str, timeGames: str = None, filename: str = None):
+def generateGameReport(analysedGames: str, timeGames: str = None, gameNr: int = 1, filename: str = None):
     """
     This function generates a game report for the given PGN file
     pgnPath: str
@@ -321,10 +325,12 @@ def generateGameReport(analysedGames: str, timeGames: str = None, filename: str 
     timeControlMove = 40
     startTime = 7200
 
+    """
     if filename:
         pa.plotPieceActivity(analysedGames, filename=f'{filename}Activity')
     else:
         pa.plotPieceActivity(analysedGames)
+    """
 
     comments = getComments(analysedGames)
     players = getPlayers(analysedGames)
@@ -332,17 +338,17 @@ def generateGameReport(analysedGames: str, timeGames: str = None, filename: str 
         clocks = getClockTimes(timeGames)
     for i, c in enumerate(comments):
         if filename:
-            plotWDL(c, title=f'Game {i+1} WDL Probabilities', players=players[i], filename=f'{filename}WDL_G{i+1}.png')
-            plotSharpnessChange(c, title=f'Game {i+1} Sharpness', players=players[i], filename=f'{filename}Sharp_G{i+1}.png')
+            plotWDL(c, title=f'Game {i+gameNr} WDL Probabilities', players=players[i], filename=f'{filename}WDL_G{i+gameNr}.png')
+            plotSharpnessChange(c, title=f'Game {i+gameNr} Sharpness', players=players[i], filename=f'{filename}Sharp_G{i+gameNr}.png')
             if timeGames:
-                plotTimes(clocks[i], startTime=startTime, title=f'Game {i+1} Clock Times', players=players[i], filename=f'{filename}Clocks_G{i+1}.png')
-                plotTimeRemainingPerMove(clocks[i], increment=increment, timeControlMove=timeControlMove, title=f'Game {i+1} remaining Time per Move', startTime=startTime, players=players[i], filename=f'{filename}MoveTime_G{i+1}.png')
+                plotTimes(clocks[i], startTime=startTime, title=f'Game {i+gameNr} Clock Times', players=players[i], filename=f'{filename}Clocks_G{i+gameNr}.png')
+                plotTimeRemainingPerMove(clocks[i], increment=increment, timeControlMove=timeControlMove, title=f'Game {i+gameNr} remaining Time per Move', startTime=startTime, players=players[i], filename=f'{filename}MoveTime_G{i+gameNr}.png')
         else:
-            plotWDL(c, title=f'Game {i+1} WDL Probabilities', players=players[i])
-            plotSharpnessChange(c, title=f'Game {i+1} Sharpness', players=players[i])
+            plotWDL(c, title=f'Game {i+gameNr} WDL Probabilities', players=players[i])
+            plotSharpnessChange(c, title=f'Game {i+gameNr} Sharpness', players=players[i])
             if timeGames:
-                plotTimes(clocks[i], title=f'Game {i+1} Clock Times', players=players[i])
-                plotTimeRemainingPerMove(clocks[i], increment=increment, timeControlMove=timeControlMove, title=f'Game {i+1} remaining Time per Move', startTime=startTime, players=players[i])
+                plotTimes(clocks[i], title=f'Game {i+gameNr} Clock Times', players=players[i])
+                plotTimeRemainingPerMove(clocks[i], increment=increment, timeControlMove=timeControlMove, title=f'Game {i+gameNr} remaining Time per Move', startTime=startTime, players=players[i])
 
 
 if __name__ == '__main__':
@@ -350,8 +356,9 @@ if __name__ == '__main__':
     parser.add_argument('filename', help='path to the PGN file with the analysed games')
     parser.add_argument('-t', '--time_file', help='path to PGN file with clock times')
     parser.add_argument('-o', '--out_file', help='output path for the graphs')
+    parser.add_argument('-g', '--game_nr', type=int, default=1, help='game number')
     args = parser.parse_args()
-    generateGameReport(args.filename, args.time_file, args.out_file)
+    generateGameReport(args.filename, args.time_file, args.game_nr, args.out_file)
     # generateGameReport('../out/games/ding-gukesh-out.pgn', '../resources/ding-gukesh-clocks.pgn', filename='../out/dingGukesh/')
     """
     pgn = '../out/games/greatGames.pgn'
